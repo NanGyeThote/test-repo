@@ -43,6 +43,10 @@ def build_rag_chain(
             chain_type_kwargs={"prompt": QA_CHAIN_PROMPT} 
         )
         print("RetrievalQA chain built successfully with custom prompt.")
+        print("---")
+        print(f"Prompt: {QA_CHAIN_PROMPT}")
+        print(f"Type: {type(qa_chain)}")
+        print("---")
         return qa_chain
     except Exception as e:
         print(f"Error building RAG chain: {e}")

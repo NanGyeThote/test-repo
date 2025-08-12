@@ -10,6 +10,31 @@ from langchain_community.document_loaders import (
 )
 from langchain_core.documents import Document
 
+def extract_text_from_pdf_file(pdf_path: str) -> Dict[str, str]:
+    """
+    Extracts text from a single PDF file and returns it as a string
+    along with the source file path.
+
+    Args:
+        pdf_path (str): The absolute path to the PDF file.
+
+    Returns:
+        Dict[str, str]: A dictionary containing 'text' and 'source_path'.
+                        Returns empty strings if extraction fails.
+    """
+    if not os.path.isfile(pdf_path):
+        print(f"Warning: PDF file '{pdf_path}' not found.")
+        return {"text": "", "source_path": pdf_path}
+
+    try:
+        loader = PyPDFLoader(pdf_path)
+        documents = loader.load()
+        full_text = "\n".join([doc.page_content for doc in documents])
+        return {"text": full_text, "source_path": pdf_path}
+    except Exception as e:
+        print(f"Error extracting text from '{pdf_path}': {e}")
+        return {"text": "", "source_path": pdf_path}
+
 def load_documents_from_sources(sources_config: List[Dict[str, Any]]) -> List[Document]:
     """
     Loads documents from various configured sources.
@@ -116,3 +141,10 @@ if __name__ == "__main__":
             print(documents[0].metadata)
     except Exception as e:
         print(f"Error during document loading test: {e}")
+
+    # Example usage of the new function
+    print("\n--- Testing new extract_text_from_pdf_file function ---")
+    sample_pdf_path = "./data/pdfs/sample.pdf" # Replace with a real PDF path for actual content
+    extracted_data = extract_text_from_pdf_file(sample_pdf_path)
+    print(f"Extracted text from '{extracted_data['source_path']}':")
+    print(extracted_data['text'][:200] + "..." if len(extracted_data['text']) > 200 else extracted_data['text'])

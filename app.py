@@ -8,6 +8,7 @@ from src.llm_model import get_ollama_llm
 from src.embedding_model import get_ollama_embeddings # Needed for vector store connection
 from src.vector_store import get_chroma_vector_store
 from src.rag_chain import build_rag_chain
+from langchain_core.prompts import PromptTemplate
 
 # --- Load Configuration (cached to run once) ---
 @st.cache_resource
@@ -85,11 +86,11 @@ def setup_rag_system(ollama_cfg, rag_cfg, vector_store_cfg):
         return_source_documents=True # Always return sources for display in PoC
     )
     print("--- RAG System Setup Complete ---")
-    return rag_chain
+    return rag_chain, retriever
 
 # Setup the RAG system (this will run once and be cached)
 try:
-    rag_chain = setup_rag_system(ollama_config, rag_config, vector_store_config)
+    rag_chain, retriever = setup_rag_system(ollama_config, rag_config, vector_store_config)
 except Exception as e:
     st.error(f"Failed to set up RAG system: {e}")
     st.stop()
@@ -116,12 +117,40 @@ if prompt := st.chat_input("Ask me about the loaded data..."):
         sources_info = ""
 
         try:
+            # --- DEBUG: Print the final prompt ---
+            # 1. Retrieve context
+            retrieved_docs = retriever.get_relevant_documents(prompt)
+            context = "\n\n".join([doc.page_content for doc in retrieved_docs])
+            
+            # 2. Get the prompt template
+            # (This is the template from src/rag_chain.py)
+            custom_prompt_template = '''Based on the context provided, answer the question clearly and concisely.
+    Present your answer using bullet points if multiple distinct facts are available, or a single paragraph otherwise.
+    If the answer is not found in the context, politely state that the information is not available in the provided documents.
+    
+    Context:
+    {context}
+    
+    Question: {question}
+    
+    Answer:'''
+            
+            # 3. Format the prompt
+            final_prompt = custom_prompt_template.format(context=context, question=prompt)
+            
+            # 4. Print the final prompt to the console
+            print("---")
+            print("--- FINAL PROMPT SENT TO LLM ---")
+            print(final_prompt)
+            print("---")
+            # --- END DEBUG ---
+
             # Invoke the RAG chain
             # RetrievalQA.invoke returns a dictionary with 'result' and 'source_documents'
             result = rag_chain.invoke({"query": prompt})
             response_content = result.get("result", "Sorry, I couldn't find an answer based on the available data.")
             source_documents = result.get("source_documents", [])
-            
+
             # Simulate streaming effect for the main response
             for word in response_content.split():
                 full_response_content += word + " "
